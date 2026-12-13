@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}{{ record.title }} — SignalViz{% endblock %}
+
+{% block content %}
+<!-- Breadcrumb + header -->
+<div class="mb-6">
+    <a href="{% url 'dashboard' %}" class="text-sm text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg>
+        Back to Dashboard
+    </a>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mt-4 gap-4">
+        <div>
+            <h1 class="text-2xl font-bold">{{ record.title }}</h1>
+            <p class="text-sm text-slate-400 mt-1">
+                Uploaded {{ record.uploaded_at|date:"M d, Y · H:i" }}
+                {% if record.duration %} · {{ record.duration|floatformat:2 }} s{% endif %}
+                {% if record.sample_rate %} · {{ record.sample_rate }} Hz{% endif %}
+                {% if record.num_samples %} · {{ record.num_samples }} samples{% endif %}
+            </p>
+        </div>
+        <button hx-delete="{% url 'delete_record' record.pk %}"
+                hx-confirm="Delete this signal permanently?"
+                hx-target="body"
+                hx-push-url="{% url 'dashboard' %}"
+                class="text-sm text-red-400 hover:text-red-300 border border-red-400/30
+                       hover:border-red-400/60 rounded-lg px-4 py-2 transition-colors">
+            Delete Signal
+        </button>
+    </div>
+</div>
+
+{% if error %}
+<div class="glass rounded-2xl p-8 border border-amber-500/30">
+    <p class="text-amber-400 font-medium">⚠ Processing Error</p>
+    <p class="text-sm text-slate-300 mt-2">{{ error }}</p>
+</div>
+{% else %}
+
+<!-- Visualization grid -->
+<div class="space-y-6">
+
+    <!-- Waveform -->
+    <div class="glass rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            Waveform (Time Domain)
+        </h2>
+        <div id="waveform-plot" class="w-full" style="height: 300px;"></div>
+    </div>
+
+    <!-- FFT Spectrum -->
+    <div class="glass rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+            FFT Amplitude Spectrum (Frequency Domain)
+        </h2>
+        <div id="spectrum-plot" class="w-full" style="height: 350px;"></div>
+    </div>
+
+    <!-- Spectrogram -->
+    <div class="glass rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+            Spectrogram (STFT)
+        </h2>
+        <div id="spectrogram-plot" class="w-full" style="height: 400px;"></div>
+    </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if not error %}
+<script>
+    // ----- Shared dark layout template -----
+    const darkLayout = {
+        paper_bgcolor: 'rgba(15, 23, 42, 0.0)',
+        plot_bgcolor: 'rgba(15, 23, 42, 0.0)',
+        font: { color: '#94a3b8', family: 'Inter, system-ui, sans-serif' },
+        margin: { l: 60, r: 30, t: 20, b: 50 },
+        xaxis: {
+            gridcolor: 'rgba(51, 65, 85, 0.4)',
+            zerolinecolor: 'rgba(51, 65, 85, 0.6)',
+            color: '#94a3b8',
+        },
+        yaxis: {
+            gridcolor: 'rgba(51, 65, 85, 0.4)',
+            zerolinecolor: 'rgba(51, 65, 85, 0.6)',
+            color: '#94a3b8',
+        },
+        hoverlabel: {
+            bgcolor: '#1e293b',
+            bordercolor: '#334155',
+            font: { color: '#e2e8f0' },
+        },
+    };
+
+    const config = {
+        responsive: true,
+        displayModeBar: true,
+        modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+        displaylogo: false,
+    };
+
+    // ----- 1. Waveform -----
+    const waveform = {{ waveform_json|safe }};
+    Plotly.newPlot('waveform-plot', [{
+        x: waveform.time,
+        y: waveform.amplitude,
+        type: 'scatter',
+        mode: 'lines',
+        line: { color: '#22d3ee', width: 1.2 },
+        fill: 'tozeroy',
+        fillcolor: 'rgba(34, 211, 238, 0.08)',
+        hovertemplate: 'Time: %{x:.4f} s<br>Amplitude: %{y:.4f}<extra></extra>',
+    }], {
+        ...darkLayout,
+        xaxis: { ...darkLayout.xaxis, title: { text: 'Time (s)', font: { size: 12 } } },
+        yaxis: { ...darkLayout.yaxis, title: { text: 'Amplitude', font: { size: 12 } } },
+    }, config);
+
+    // ----- 2. FFT Spectrum -----
+    const spectrum = {{ spectrum_json|safe }};
+    Plotly.newPlot('spectrum-plot', [{
+        x: spectrum.frequency,
+        y: spectrum.magnitude_db,
+        type: 'scatter',
+        mode: 'lines',
+        line: { color: '#60a5fa', width: 1.4 },
+        fill: 'tozeroy',
+        fillcolor: 'rgba(96, 165, 250, 0.06)',
+        hovertemplate: 'Freq: %{x:.1f} Hz<br>Magnitude: %{y:.2f} dB<extra></extra>',
+    }], {
+        ...darkLayout,
+        xaxis: { ...darkLayout.xaxis, title: { text: 'Frequency (Hz)', font: { size: 12 } } },
+        yaxis: { ...darkLayout.yaxis, title: { text: 'Magnitude (dB)', font: { size: 12 } } },
+    }, config);
+
+    // ----- 3. Spectrogram -----
+    const spectrogram = {{ spectrogram_json|safe }};
+    Plotly.newPlot('spectrogram-plot', [{
+        x: spectrogram.time,
+        y: spectrogram.frequency,
+        z: spectrogram.z,
+        type: 'heatmap',
+        colorscale: 'Viridis',
+        hovertemplate: 'Time: %{x:.3f} s<br>Freq: %{y:.0f} Hz<br>dB: %{z:.1f}<extra></extra>',
+        colorbar: {
+            title: { text: 'dB', side: 'right', font: { size: 12 } },
+            thickness: 14,
+            len: 0.8,
+            tickfont: { color: '#94a3b8' },
+        },
+    }], {
+        ...darkLayout,
+        xaxis: { ...darkLayout.xaxis, title: { text: 'Time (s)', font: { size: 12 } } },
+        yaxis: { ...darkLayout.yaxis, title: { text: 'Frequency (Hz)', font: { size: 12 } } },
+    }, config);
+
+    // Resize plots on window resize
+    window.addEventListener('resize', () => {
+        Plotly.Plots.resize(document.getElementById('waveform-plot'));
+        Plotly.Plots.resize(document.getElementById('spectrum-plot'));
+        Plotly.Plots.resize(document.getElementById('spectrogram-plot'));
+    });
+</script>
+{% endif %}
+{% endblock %}

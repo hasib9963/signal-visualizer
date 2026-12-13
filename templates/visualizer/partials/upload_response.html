@@ -1,0 +1,5 @@
+{% include "visualizer/partials/upload_form.html" with form=form %}
+
+<div id="record-list-container" hx-swap-oob="innerHTML">
+    {% include "visualizer/partials/record_list.html" with records=records %}
+</div>

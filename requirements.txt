@@ -1,0 +1,7 @@
+Django==5.1
+librosa==0.10.2
+numpy==1.26.4
+scipy==1.13.1
+soundfile==0.12.1
+sound_rs>=0.3.0          # ← native MP3 decoder (no ffmpeg)
+pydub2>=0.1.0            # ← optional second native decoder

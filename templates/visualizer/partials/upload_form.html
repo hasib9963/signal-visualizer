@@ -1,0 +1,97 @@
+<form id="upload-form"
+      hx-post="{% url 'upload_signal' %}"
+      hx-target="#upload-form-container"
+      hx-swap="innerHTML"
+      hx-encoding="multipart/form-data"
+      hx-indicator="#upload-spinner"
+      x-data="{
+          fileName: '',
+          isDragging: false,
+          handleDrop(event) {
+              this.isDragging = false;
+              const files = event.dataTransfer.files;
+              if (!files || files.length === 0) return;
+
+              const file = files[0];
+
+              // Rebuild a FileList and assign it to the native input
+              try {
+                  const dt = new DataTransfer();
+                  dt.items.add(file);
+                  $refs.fileInput.files = dt.files;
+              } catch (err) {
+                  console.error('Could not assign dropped file to input:', err);
+                  return;
+              }
+
+              this.fileName = file.name;
+
+              // Fire change so any @change listeners stay in sync
+              $refs.fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+      }"
+      class="space-y-5">
+
+    {% csrf_token %}
+
+    <!-- Title -->
+    <div>
+        <label for="{{ form.title.id_for_label }}" class="block text-sm font-medium text-slate-300 mb-2">
+            Signal Title (optional)
+        </label>
+        {{ form.title }}
+    </div>
+
+    <!-- Drop zone -->
+    <div>
+        <label class="block text-sm font-medium text-slate-300 mb-2">Signal File</label>
+
+        <div class="relative border-2 border-dashed rounded-xl p-6 text-center transition-colors"
+             :class="isDragging ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-700'"
+             @dragenter.prevent="isDragging = true"
+             @dragover.prevent="isDragging = true"
+             @dragleave.prevent="isDragging = false"
+             @drop.prevent="handleDrop($event)">
+
+            {# Invisible native input covering the zone — handles clicks natively #}
+            {{ form.file }}
+
+            {# Visual layer — must NOT intercept pointer events #}
+            <div class="pointer-events-none relative z-0">
+                <svg class="w-10 h-10 mx-auto text-slate-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <p class="text-sm text-slate-300">
+                    <span class="text-cyan-400 font-medium">Click to upload</span> or drag and drop
+                </p>
+                <p class="text-xs text-slate-500 mt-1">WAV, MP3, FLAC, NPY, CSV — max 50 MB</p>
+
+                <p x-show="fileName" x-cloak
+                   class="mt-3 text-sm text-cyan-300 font-medium break-all"
+                   x-text="fileName"></p>
+            </div>
+        </div>
+
+        {% if form.file.errors %}
+            <p class="mt-2 text-sm text-red-400">{{ form.file.errors.0 }}</p>
+        {% endif %}
+        {% if form.title.errors %}
+            <p class="mt-2 text-sm text-red-400">{{ form.title.errors.0 }}</p>
+        {% endif %}
+    </div>
+
+    <!-- Submit -->
+    <button type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600
+                   text-white font-semibold hover:from-cyan-400 hover:to-blue-500
+                   transition-all duration-200 glow-cyan flex items-center justify-center gap-2">
+        <span id="upload-spinner" class="htmx-indicator">
+            <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+        </span>
+        <span>Upload &amp; Analyze</span>
+    </button>
+</form>
